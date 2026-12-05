@@ -89,6 +89,9 @@ curl -X DELETE localhost:3000/api/tasks/1
 | `complete_task`  | Markér som færdig eller genåbn                                |
 | `delete_task`    | Slet permanent                                                |
 | `get_offers`     | Ugens tilbud fra tilbudsaviserne (Netto, Føtex, Bilka m.fl.) til madplan og indkøbsliste |
+| `save_meal_plan` | Gem et madplan-udkast (eller ret et efter feedback) til godkendelse på `/madplan.html` |
+| `get_meal_plan`, `list_meal_plans` | Hent en madplan med status og feedback, eller tidligere planer |
+| `list_recipes`, `save_recipe` | Gemte favoritopskrifter (med link til kilden) |
 
 Serveren er stateless Streamable HTTP og findes to steder:
 
@@ -110,6 +113,19 @@ og svarene caches i 6 timer. Det samme findes som `GET /api/offers?stores=Netto,
 | `OFFERS_LAT`/`OFFERS_LNG`/`OFFERS_RADIUS_M` | København, 50 km | Placering for tilbuddene |
 
 Tjeks API er ikke officielt dokumenteret til privat brug og kan ændre sig.
+
+## Madplan (`/madplan.html`)
+
+Claude laver ugens madplan ud fra tilbuddene og gemmer den som udkast med `save_meal_plan`.
+På siden *Madplan* ser du ugeplan, opskrifter (links til rigtige opskrifter på nettet) og indkøbsliste pr. butik.
+
+- **Godkend** sætter planen til godkendt og lægger hver vare ind som en opgave i projektet *Madplan*
+  (tags `indkøb` og butikken, deadline = planens første dag).
+- **Bed om ændringer** gemmer din feedback, som Claude læser med `get_meal_plan` og retter planen efter.
+- **Gem opskrift** gemmer en opskrift som favorit, så Claude kan bruge den igen (`list_recipes`).
+
+REST: `GET /api/mealplans`, `GET /api/mealplans/latest`, `GET /api/mealplans/:id`,
+`POST /api/mealplans/:id/approve`, `POST /api/mealplans/:id/feedback`, `GET|POST /api/recipes`, `DELETE /api/recipes/:id`.
 
 ## Deploy (Render + Neon, gratis)
 

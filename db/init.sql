@@ -26,3 +26,40 @@ BEGIN
 END $$;
 
 CREATE INDEX IF NOT EXISTS tasks_open_due_idx ON tasks (due_date) WHERE NOT is_completed;
+
+-- v3: madplaner, som Claude laver ud fra tilbudsaviserne og brugeren godkender
+CREATE TABLE IF NOT EXISTS meal_plans (
+    id             SERIAL PRIMARY KEY,
+    week_start     DATE NOT NULL,
+    title          VARCHAR(255) NOT NULL,
+    status         VARCHAR(20) NOT NULL DEFAULT 'draft'
+                   CHECK (status IN ('draft', 'changes_requested', 'approved')),
+    budget         NUMERIC(10, 2),
+    total_estimate NUMERIC(10, 2),
+    summary        TEXT,
+    days           JSONB NOT NULL DEFAULT '[]',
+    recipes        JSONB NOT NULL DEFAULT '[]',
+    shopping       JSONB NOT NULL DEFAULT '[]',
+    feedback       TEXT,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    approved_at    TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS meal_plans_week_idx ON meal_plans (week_start DESC, id DESC);
+
+-- v3: gemte opskrifter (favoritter), som genbruges i kommende madplaner
+CREATE TABLE IF NOT EXISTS recipes (
+    id          SERIAL PRIMARY KEY,
+    name        VARCHAR(200) NOT NULL,
+    url         TEXT,
+    source      VARCHAR(100),
+    servings    VARCHAR(50),
+    ingredients TEXT,
+    how         TEXT,
+    notes       TEXT,
+    tags        TEXT[] NOT NULL DEFAULT '{}',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS recipes_url_idx ON recipes (url) WHERE url IS NOT NULL;
