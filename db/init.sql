@@ -63,3 +63,36 @@ CREATE TABLE IF NOT EXISTS recipes (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS recipes_url_idx ON recipes (url) WHERE url IS NOT NULL;
+
+-- v4: træning. Programmer, logførte sæt og vægt
+CREATE TABLE IF NOT EXISTS workout_programs (
+    id         SERIAL PRIMARY KEY,
+    name       VARCHAR(100) NOT NULL,
+    days       JSONB NOT NULL DEFAULT '[]',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS workout_logs (
+    id        SERIAL PRIMARY KEY,
+    logged_on DATE NOT NULL,
+    weekday   VARCHAR(20),
+    program   VARCHAR(100),
+    exercise  VARCHAR(100) NOT NULL,
+    sets      JSONB NOT NULL DEFAULT '[]',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS workout_logs_ex_idx ON workout_logs (lower(exercise), logged_on DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS weight_log (
+    logged_on DATE PRIMARY KEY,
+    kg        NUMERIC(5, 1) NOT NULL
+);
+
+INSERT INTO workout_programs (name, days)
+SELECT v.name, v.days::jsonb FROM (VALUES
+  ('Program 1', '[{"name":"Program 1","exercises":[{"name":"Bænkpres"},{"name":"Shoulder press"},{"name":"Cable fly"},{"name":"Triceps pushdown"},{"name":"Lateral raises"},{"name":"Dips"}]}]'),
+  ('Program 2', '[{"name":"Program 2","exercises":[{"name":"Benpres"},{"name":"Calf raises"},{"name":"Lat pulldown"},{"name":"High row"},{"name":"Sitting biceps curl"}]}]')
+) AS v(name, days)
+WHERE NOT EXISTS (SELECT 1 FROM workout_programs);

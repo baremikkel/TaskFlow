@@ -13,6 +13,7 @@ import {
   updateTask,
 } from "./store.js";
 import { DEFAULT_STORES, OffersError, getOffers } from "./offers.js";
+import { history, listPrograms, saveProgram } from "./fitness.js";
 import { getMealPlan, listMealPlans, listRecipes, saveMealPlan, saveRecipe } from "./mealplans.js";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Dato på formen ÅÅÅÅ-MM-DD");
@@ -271,6 +272,48 @@ function buildServer() {
       annotations: { readOnlyHint: true },
     },
     ({ limit }) => run(async () => ok(await listMealPlans({ limit })))
+  );
+
+  server.registerTool(
+    "list_workout_programs",
+    {
+      title: "Træningsprogrammer",
+      description: "Brugerens træningsprogrammer (dage og øvelser). Programmerne ses og logges på /traening.html.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    () => run(async () => ok(await listPrograms()))
+  );
+
+  server.registerTool(
+    "save_workout_program",
+    {
+      title: "Gem træningsprogram",
+      description: "Opret et træningsprogram, eller ret et eksisterende med id. Dage har øvelser med navn og evt. note (fx '3×8–10').",
+      inputSchema: {
+        id: z.number().int().positive().optional().describe("Ret dette program i stedet for at oprette et nyt"),
+        name: z.string().max(100),
+        days: z.array(z.object({
+          name: z.string().max(100),
+          exercises: z.array(z.object({ name: z.string().max(100), note: z.string().max(200).optional() })),
+        })).min(1),
+      },
+    },
+    (args) => run(async () => {
+      const saved = await saveProgram(args);
+      return saved ? ok({ ...saved, page: "/traening.html" }) : fail(`Program ${args.id} findes ikke`);
+    })
+  );
+
+  server.registerTool(
+    "get_workout_history",
+    {
+      title: "Træningshistorik",
+      description: "Brugerens loggede sæt (kg x reps), nyeste først. Filtrér på øvelse. Brug til at følge fremgang.",
+      inputSchema: { exercise: z.string().optional(), limit: z.number().int().min(1).max(500).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    (args) => run(async () => ok(await history(args)))
   );
 
   server.registerTool(

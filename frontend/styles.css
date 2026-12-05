@@ -173,3 +173,10 @@ table.week thead th { color: var(--muted); font-weight: 600; }
 .store .price { margin-left: auto; color: var(--muted); white-space: nowrap; }
 .history { padding-left: 18px; }
 .history a { color: var(--accent); }
+
+/* Træning */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.tab { border-radius: 999px; }
+.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.ex { padding: 8px 0; border-top: 1px solid var(--border); }
+input.num { width: 76px; }

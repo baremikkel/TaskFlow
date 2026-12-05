@@ -5,6 +5,7 @@ import tasksRouter from "./tasks.js";
 import mcpRouter from "./mcp.js";
 import { OffersError, getOffers } from "./offers.js";
 import mealPlansRouter, { recipesRouter } from "./mealplans.js";
+import fitnessRouter from "./fitness.js";
 import { requireApiKey } from "./auth.js";
 import { migrate } from "./db.js";
 
@@ -19,6 +20,7 @@ app.get("/healthz", (_req, res) => res.json({ ok: true }));
 app.use("/api/tasks", requireApiKey, tasksRouter);
 app.use("/api/mealplans", requireApiKey, mealPlansRouter);
 app.use("/api/recipes", requireApiKey, recipesRouter);
+app.use("/api/fitness", requireApiKey, fitnessRouter);
 app.get("/api/offers", requireApiKey, async (req, res, next) => {
   try {
     const stores = req.query.stores ? String(req.query.stores).split(",") : undefined;
