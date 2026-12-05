@@ -132,3 +132,44 @@ button[type="submit"]:disabled { opacity: 0.6; cursor: wait; }
   border-radius: 4px;
 }
 .delete:hover { color: var(--danger); background: var(--bg); }
+
+/* Navigation og madplan */
+.nav { display: flex; gap: 12px; font-size: 0.95rem; }
+.nav a { color: var(--muted); text-decoration: none; }
+.nav a[aria-current="page"] { color: var(--text); font-weight: 600; }
+.container.wide { max-width: 900px; }
+.muted { color: var(--muted); }
+.plan-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.plan-head h2 { margin: 0; }
+.plan-head p { margin: 4px 0 0; }
+.summary { white-space: pre-line; }
+.actions { display: grid; gap: 10px; margin: 16px 0; }
+.actions details textarea { width: 100%; margin: 8px 0; }
+button.primary, #send-feedback {
+  padding: 10px 14px; border: 0; border-radius: 8px; background: var(--accent); color: #fff;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+button.primary:hover, #send-feedback:hover { background: var(--accent-hover); }
+button.primary:disabled { opacity: 0.6; cursor: wait; }
+button.link { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+button.link:disabled { color: var(--muted); cursor: default; }
+.badge.status-draft { color: #92400e; border-color: #f59e0b; }
+.badge.status-changes_requested { color: var(--accent); border-color: var(--accent); }
+.badge.status-approved { color: #fff; background: #16a34a; border-color: #16a34a; }
+.badge.offer { font-size: 0.75rem; margin-left: 6px; color: #16a34a; border-color: #16a34a; }
+.table-wrap { overflow-x: auto; }
+table.week { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+table.week th, table.week td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; font-size: 0.92rem; }
+table.week thead th { color: var(--muted); font-weight: 600; }
+.recipes { list-style: none; padding: 0; display: grid; gap: 10px; }
+.recipe a { color: var(--accent); font-weight: 600; }
+.recipe pre { white-space: pre-wrap; font: inherit; margin: 8px 0; }
+.recipe p { margin: 6px 0; }
+.store { margin-bottom: 12px; }
+.store h4 { margin: 0 0 8px; }
+.store ul { list-style: none; padding: 0; margin: 0; }
+.store li { display: flex; align-items: center; gap: 4px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.store li:last-child { border-bottom: 0; }
+.store .price { margin-left: auto; color: var(--muted); white-space: nowrap; }
+.history { padding-left: 18px; }
+.history a { color: var(--accent); }

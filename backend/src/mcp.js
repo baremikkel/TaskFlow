@@ -13,6 +13,7 @@ import {
   updateTask,
 } from "./store.js";
 import { DEFAULT_STORES, OffersError, getOffers } from "./offers.js";
+import { getMealPlan, listMealPlans, listRecipes, saveMealPlan, saveRecipe } from "./mealplans.js";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Dato på formen ÅÅÅÅ-MM-DD");
 const priority = z
@@ -59,7 +60,9 @@ function buildServer() {
         "TaskFlow er brugerens personlige to do-liste. Brug daily_overview til at give et overblik " +
         "over dagen, list_tasks til at finde opgaver, og add_task når brugeren nævner noget, der skal gøres. " +
         "Datoer er ÅÅÅÅ-MM-DD i brugerens tidszone. get_offers giver ugens tilbud fra tilbudsaviserne " +
-        "(fx til madplan og indkøbsliste).",
+        "(fx til madplan og indkøbsliste). Madplaner gemmes med save_meal_plan og godkendes af brugeren " +
+        "på siden /madplan.html; ved godkendelse bliver indkøbslisten til opgaver i projektet 'Madplan'. " +
+        "Brug rigtige opskrifter fra nettet med link, og foretræk brugerens gemte opskrifter (list_recipes).",
     }
   );
 
@@ -184,6 +187,119 @@ function buildServer() {
     },
     (args) =>
       run(async () => ({ content: [{ type: "text", text: JSON.stringify(await getOffers(args)) }] }))
+  );
+
+  const recipeShape = z.object({
+    name: z.string().min(1).max(200),
+    url: z.string().url().optional().describe("Link til opskriften på nettet"),
+    source: z.string().max(100).optional().describe("Fx 'Valdemarsro', 'Arla', 'DR Mad'"),
+    servings: z.string().max(50).optional(),
+    ingredients: z.string().max(5000).optional().describe("Ingredienser, én pr. linje"),
+    how: z.string().max(5000).optional().describe("Kort fremgangsmåde"),
+  });
+
+  server.registerTool(
+    "save_meal_plan",
+    {
+      title: "Gem madplan",
+      description:
+        "Gem en madplan som udkast, så brugeren kan se og godkende den på /madplan.html. " +
+        "Uden id oprettes en ny; med id rettes et udkast (fx efter brugerens feedback). " +
+        "Opskrifter skal være rigtige opskrifter fra nettet med url. Indkøbslisten bliver til opgaver, når brugeren godkender.",
+      inputSchema: {
+        id: z.number().int().positive().optional().describe("Ret denne madplan i stedet for at oprette en ny"),
+        week_start: date.describe("Første dag i planen"),
+        title: z.string().min(1).max(255),
+        budget: z.number().nonnegative().optional(),
+        total_estimate: z.number().nonnegative().optional().describe("Anslået samlet pris i kr"),
+        summary: z.string().max(5000).optional().describe("Kort overblik og antagelser"),
+        days: z
+          .array(
+            z.object({
+              day: z.string().max(40).describe("Fx 'Søndag'"),
+              date: date.optional(),
+              breakfast: z.string().max(300).optional(),
+              lunch: z.string().max(300).optional(),
+              dinner: z.string().max(300).optional(),
+            })
+          )
+          .optional(),
+        recipes: z.array(recipeShape).optional(),
+        shopping: z
+          .array(
+            z.object({
+              store: z.string().max(50).describe("Fx 'Netto'"),
+              name: z.string().min(1).max(200),
+              quantity: z.string().max(60).optional(),
+              price: z.number().nonnegative().optional().describe("Pris i kr"),
+              on_offer: z.boolean().optional().describe("Fra tilbudsavisen"),
+              note: z.string().max(200).optional(),
+            })
+          )
+          .optional(),
+      },
+    },
+    ({ id, ...plan }) =>
+      run(async () => {
+        const saved = await saveMealPlan(plan, id);
+        return saved ? ok({ id: saved.id, status: saved.status, page: "/madplan.html" }) : fail(`Madplan ${id} findes ikke`);
+      })
+  );
+
+  server.registerTool(
+    "get_meal_plan",
+    {
+      title: "Hent madplan",
+      description:
+        "Hent en madplan (uden id: den nyeste) med status ('draft', 'changes_requested', 'approved') og brugerens feedback.",
+      inputSchema: { id: z.number().int().positive().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    ({ id }) =>
+      run(async () => {
+        const plan = await getMealPlan(id);
+        return plan ? ok(plan) : fail(id ? `Madplan ${id} findes ikke` : "Der er ingen madplaner endnu");
+      })
+  );
+
+  server.registerTool(
+    "list_meal_plans",
+    {
+      title: "Tidligere madplaner",
+      description: "List madplaner, nyeste først (id, uge, titel, status, pris). Brug til at undgå gentagelser.",
+      inputSchema: { limit: z.number().int().min(1).max(100).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    ({ limit }) => run(async () => ok(await listMealPlans({ limit })))
+  );
+
+  server.registerTool(
+    "list_recipes",
+    {
+      title: "Gemte opskrifter",
+      description: "Brugerens gemte favoritopskrifter. Brug dem gerne i madplanen, når tilbuddene passer.",
+      inputSchema: {
+        search: z.string().optional().describe("Fritekst i navn, ingredienser og noter"),
+        tag: z.string().optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    (args) => run(async () => ok(await listRecipes(args)))
+  );
+
+  server.registerTool(
+    "save_recipe",
+    {
+      title: "Gem opskrift",
+      description: "Gem en opskrift som favorit (findes linket allerede, opdateres den).",
+      inputSchema: {
+        ...recipeShape.shape,
+        notes: z.string().max(2000).optional().describe("Brugerens egne noter"),
+        tags: z.array(z.string()).optional().describe("Fx ['kylling', 'hverdag']"),
+      },
+    },
+    (args) => run(async () => ok(await saveRecipe(args)))
   );
 
   return server;
