@@ -1,0 +1,215 @@
+import { Router } from "express";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { z } from "zod";
+import { requireApiKey, safeEqual } from "./auth.js";
+import {
+  ValidationError,
+  createTask,
+  dailyOverview,
+  deleteTask,
+  getTask,
+  listTasks,
+  updateTask,
+} from "./store.js";
+
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Dato på formen ÅÅÅÅ-MM-DD");
+const priority = z
+  .union([z.literal(1), z.literal(2), z.literal(3)])
+  .describe("1 = høj, 2 = normal, 3 = lav");
+
+const editableFields = {
+  description: z.string().nullable().optional().describe("Uddybning, links, noter"),
+  due_date: date.nullable().optional().describe("Deadline (ÅÅÅÅ-MM-DD), null fjerner den"),
+  priority: priority.optional(),
+  project: z.string().max(100).nullable().optional().describe("Fx 'Arbejde', 'Hjem', 'Bryllup'"),
+  tags: z.array(z.string()).optional().describe("Korte etiketter, fx ['indkøb', 'telefon']"),
+  source: z
+    .string()
+    .max(50)
+    .nullable()
+    .optional()
+    .describe("Hvor opgaven kom fra, fx 'mail', 'kalender', 'chat'"),
+};
+
+function ok(data) {
+  return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+}
+
+function fail(message) {
+  return { isError: true, content: [{ type: "text", text: message }] };
+}
+
+async function run(fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof ValidationError) return fail(err.message);
+    console.error(err);
+    return fail("Intern fejl i TaskFlow");
+  }
+}
+
+function buildServer() {
+  const server = new McpServer(
+    { name: "taskflow", version: "2.0.0" },
+    {
+      instructions:
+        "TaskFlow er brugerens personlige to do-liste. Brug daily_overview til at give et overblik " +
+        "over dagen, list_tasks til at finde opgaver, og add_task når brugeren nævner noget, der skal gøres. " +
+        "Datoer er ÅÅÅÅ-MM-DD i brugerens tidszone.",
+    }
+  );
+
+  server.registerTool(
+    "daily_overview",
+    {
+      title: "Dagens overblik",
+      description:
+        "Overblik over i dag: forsinkede opgaver, opgaver med deadline i dag, kommende deadlines " +
+        "(næste 'days' dage), vigtige opgaver uden dato og hvad der er klaret i dag.",
+      inputSchema: { days: z.number().int().min(1).max(60).optional().describe("Horisont, standard 7") },
+      annotations: { readOnlyHint: true },
+    },
+    ({ days }) => run(async () => ok(await dailyOverview({ days })))
+  );
+
+  server.registerTool(
+    "list_tasks",
+    {
+      title: "Find opgaver",
+      description: "List opgaver med valgfri filtre. Uden filtre returneres alle åbne opgaver.",
+      inputSchema: {
+        status: z.enum(["open", "done", "all"]).optional().describe("Standard 'open'"),
+        project: z.string().optional(),
+        tag: z.string().optional(),
+        due_before: date.optional().describe("Kun opgaver med deadline til og med denne dato"),
+        search: z.string().optional().describe("Fritekst i titel og beskrivelse"),
+        limit: z.number().int().min(1).max(500).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    (args) => run(async () => ok(await listTasks({ status: "open", ...args })))
+  );
+
+  server.registerTool(
+    "get_task",
+    {
+      title: "Hent opgave",
+      description: "Hent én opgave ud fra id.",
+      inputSchema: { id: z.number().int().positive() },
+      annotations: { readOnlyHint: true },
+    },
+    ({ id }) =>
+      run(async () => {
+        const task = await getTask(id);
+        return task ? ok(task) : fail(`Opgave ${id} findes ikke`);
+      })
+  );
+
+  server.registerTool(
+    "add_task",
+    {
+      title: "Opret opgave",
+      description: "Opret en ny opgave på to do-listen.",
+      inputSchema: { title: z.string().min(1).max(255), ...editableFields },
+    },
+    (args) => run(async () => ok(await createTask(args)))
+  );
+
+  server.registerTool(
+    "update_task",
+    {
+      title: "Opdater opgave",
+      description: "Ret felter på en opgave. Kun de felter, du sender med, ændres.",
+      inputSchema: {
+        id: z.number().int().positive(),
+        title: z.string().min(1).max(255).optional(),
+        is_completed: z.boolean().optional(),
+        ...editableFields,
+      },
+      annotations: { idempotentHint: true },
+    },
+    ({ id, ...fields }) =>
+      run(async () => {
+        const task = await updateTask(id, fields);
+        return task ? ok(task) : fail(`Opgave ${id} findes ikke`);
+      })
+  );
+
+  server.registerTool(
+    "complete_task",
+    {
+      title: "Markér som færdig",
+      description: "Markér en opgave som færdig (eller genåbn den med done=false).",
+      inputSchema: { id: z.number().int().positive(), done: z.boolean().optional() },
+      annotations: { idempotentHint: true },
+    },
+    ({ id, done = true }) =>
+      run(async () => {
+        const task = await updateTask(id, { is_completed: done });
+        return task ? ok(task) : fail(`Opgave ${id} findes ikke`);
+      })
+  );
+
+  server.registerTool(
+    "delete_task",
+    {
+      title: "Slet opgave",
+      description: "Slet en opgave permanent. Foretræk complete_task, medmindre brugeren beder om sletning.",
+      inputSchema: { id: z.number().int().positive() },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    ({ id }) =>
+      run(async () => ((await deleteTask(id)) ? ok({ deleted: id }) : fail(`Opgave ${id} findes ikke`)))
+  );
+
+  return server;
+}
+
+// Stateless Streamable HTTP: ny server + transport pr. request.
+async function handleMcp(req, res) {
+  const server = buildServer();
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  res.on("close", () => {
+    transport.close();
+    server.close();
+  });
+  try {
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  } catch (err) {
+    console.error(err);
+    if (!res.headersSent) {
+      res.status(500).json({ jsonrpc: "2.0", error: { code: -32603, message: "Intern fejl" }, id: null });
+    }
+  }
+}
+
+function methodNotAllowed(_req, res) {
+  res.status(405).set("Allow", "POST").json({
+    jsonrpc: "2.0",
+    error: { code: -32000, message: "Method not allowed" },
+    id: null,
+  });
+}
+
+const router = Router();
+
+// 1) /mcp med API-nøgle i header (Claude Code, Claude Desktop, connectors med request headers)
+router.post("/", requireApiKey, handleMcp);
+router.get("/", methodNotAllowed);
+router.delete("/", methodNotAllowed);
+
+// 2) /mcp/<MCP_URL_SECRET> uden header, til claude.ai custom connectors uden header-understøttelse.
+//    URL'en er selve nøglen: hold den hemmelig.
+function requireUrlSecret(req, res, next) {
+  const secret = process.env.MCP_URL_SECRET;
+  if (secret && secret.length >= 24 && safeEqual(req.params.secret, secret)) return next();
+  res.status(404).json({ error: "Ikke fundet" });
+}
+router.post("/:secret", requireUrlSecret, handleMcp);
+router.get("/:secret", requireUrlSecret, methodNotAllowed);
+router.delete("/:secret", requireUrlSecret, methodNotAllowed);
+
+export default router;
