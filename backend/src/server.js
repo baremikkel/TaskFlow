@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tasksRouter from "./tasks.js";
 import mcpRouter from "./mcp.js";
+import { OffersError, getOffers } from "./offers.js";
 import { requireApiKey } from "./auth.js";
 import { migrate } from "./db.js";
 
@@ -15,6 +16,16 @@ app.use(express.json());
 
 app.get("/healthz", (_req, res) => res.json({ ok: true }));
 app.use("/api/tasks", requireApiKey, tasksRouter);
+app.get("/api/offers", requireApiKey, async (req, res, next) => {
+  try {
+    const stores = req.query.stores ? String(req.query.stores).split(",") : undefined;
+    const limit = req.query.limit ? Number(req.query.limit) : undefined;
+    res.json(await getOffers({ stores, query: req.query.query, valid_on: req.query.valid_on, limit }));
+  } catch (err) {
+    if (err instanceof OffersError) return res.status(502).json({ error: err.message });
+    next(err);
+  }
+});
 app.use("/mcp", mcpRouter);
 
 // Server frontend'en som statiske filer fra samme origin (ingen CORS nødvendig)

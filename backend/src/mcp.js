@@ -12,6 +12,7 @@ import {
   listTasks,
   updateTask,
 } from "./store.js";
+import { DEFAULT_STORES, OffersError, getOffers } from "./offers.js";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Dato på formen ÅÅÅÅ-MM-DD");
 const priority = z
@@ -44,7 +45,7 @@ async function run(fn) {
   try {
     return await fn();
   } catch (err) {
-    if (err instanceof ValidationError) return fail(err.message);
+    if (err instanceof ValidationError || err instanceof OffersError) return fail(err.message);
     console.error(err);
     return fail("Intern fejl i TaskFlow");
   }
@@ -57,7 +58,8 @@ function buildServer() {
       instructions:
         "TaskFlow er brugerens personlige to do-liste. Brug daily_overview til at give et overblik " +
         "over dagen, list_tasks til at finde opgaver, og add_task når brugeren nævner noget, der skal gøres. " +
-        "Datoer er ÅÅÅÅ-MM-DD i brugerens tidszone.",
+        "Datoer er ÅÅÅÅ-MM-DD i brugerens tidszone. get_offers giver ugens tilbud fra tilbudsaviserne " +
+        "(fx til madplan og indkøbsliste).",
     }
   );
 
@@ -162,6 +164,26 @@ function buildServer() {
     },
     ({ id }) =>
       run(async () => ((await deleteTask(id)) ? ok({ deleted: id }) : fail(`Opgave ${id} findes ikke`)))
+  );
+
+  server.registerTool(
+    "get_offers",
+    {
+      title: "Ugens tilbud",
+      description:
+        "Aktuelle tilbud fra tilbudsaviserne (via eTilbudsavis/Tjek) for udvalgte kæder. " +
+        "Giver pr. tilbud: butik, navn, beskrivelse, pris, før-pris, mængde, kilo-/literpris og gyldighed. " +
+        `Uden stores bruges ${DEFAULT_STORES.join(", ")}. Brug query til at søge efter en bestemt vare.`,
+      inputSchema: {
+        stores: z.array(z.string()).optional().describe("Kædenavne, fx ['Netto', 'Føtex', 'Bilka']"),
+        query: z.string().optional().describe("Søg efter en vare, fx 'hakket oksekød'"),
+        valid_on: date.optional().describe("Kun tilbud der gælder denne dato (standard i dag)"),
+        limit: z.number().int().min(1).max(1000).optional().describe("Maks. tilbud pr. kæde, standard 300"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    (args) =>
+      run(async () => ({ content: [{ type: "text", text: JSON.stringify(await getOffers(args)) }] }))
   );
 
   return server;

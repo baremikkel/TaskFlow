@@ -88,6 +88,7 @@ curl -X DELETE localhost:3000/api/tasks/1
 | `update_task`    | Ret felter                                                    |
 | `complete_task`  | Markér som færdig eller genåbn                                |
 | `delete_task`    | Slet permanent                                                |
+| `get_offers`     | Ugens tilbud fra tilbudsaviserne (Netto, Føtex, Bilka m.fl.) til madplan og indkøbsliste |
 
 Serveren er stateless Streamable HTTP og findes to steder:
 
@@ -95,6 +96,20 @@ Serveren er stateless Streamable HTTP og findes to steder:
   `claude mcp add --transport http taskflow https://<din-app>/mcp --header "Authorization: Bearer <API_KEY>"`
 - `POST /mcp/<MCP_URL_SECRET>` uden header. Til claude.ai, hvor en custom connector ellers kun kan være uden login eller bruge OAuth.
   URL'en er selve nøglen, så del den ikke. Lad `MCP_URL_SECRET` være tom for at slå den fra.
+
+## Tilbudsaviser (`get_offers`)
+
+`backend/src/offers.js` henter aktuelle tilbud fra Tjek (eTilbudsavis' API) og gør dem korte:
+navn, beskrivelse, pris, før-pris, mængde, kilo-/literpris og gyldighed. Kædenavne slås op hos Tjek
+og svarene caches i 6 timer. Det samme findes som `GET /api/offers?stores=Netto,Føtex&query=kylling`.
+
+| Variabel          | Standard              | Bemærkning                                         |
+|-------------------|-----------------------|----------------------------------------------------|
+| `OFFER_STORES`    | `Netto,Føtex,Bilka`   | Kæder når `stores` ikke angives                     |
+| `TJEK_API_KEY`    | –                     | Sendes som `X-Api-Key`, hvis Tjek kræver en nøgle   |
+| `OFFERS_LAT`/`OFFERS_LNG`/`OFFERS_RADIUS_M` | København, 50 km | Placering for tilbuddene |
+
+Tjeks API er ikke officielt dokumenteret til privat brug og kan ændre sig.
 
 ## Deploy (Render + Neon, gratis)
 
