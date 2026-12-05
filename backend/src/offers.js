@@ -4,6 +4,7 @@
 
 const BASE = process.env.TJEK_API_URL || "https://squid-api.tjek.com";
 const PAGE_SIZE = 100;
+const MAX_RESULTS = 1000;
 const CACHE_MS = 6 * 60 * 60 * 1000;
 
 export const DEFAULT_STORES = (process.env.OFFER_STORES || "Netto,Føtex,Bilka")
@@ -133,7 +134,8 @@ function storeOffers(dealer, query) {
   return cached(`offers:${dealer.id}:${query || ""}`, CACHE_MS, async () => {
     const path = query ? "/v2/offers/search" : "/v2/offers";
     const out = [];
-    for (let offset = 0; offset < 2000; offset += PAGE_SIZE) {
+    // Tjek tillader højst 1000 resultater pr. søgning (offset + limit).
+    for (let offset = 0; offset + PAGE_SIZE <= MAX_RESULTS; offset += PAGE_SIZE) {
       const page = await tjek(path, {
         dealer_ids: dealer.id,
         query,
