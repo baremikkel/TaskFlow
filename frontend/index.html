@@ -10,24 +10,12 @@
   <main class="container">
     <header>
       <h1>TaskFlow</h1>
-      <nav class="nav"><a href="/" aria-current="page">Opgaver</a> <a href="/madplan.html">Madplan</a></nav>
       <p class="counter" id="counter"></p>
     </header>
 
     <form id="task-form" class="card">
       <input id="title" name="title" type="text" placeholder="Hvad skal laves?" maxlength="255" required>
       <textarea id="description" name="description" rows="2" placeholder="Beskrivelse (valgfri)"></textarea>
-      <div class="row">
-        <label>Deadline <input id="due_date" name="due_date" type="date"></label>
-        <label>Prioritet
-          <select id="priority" name="priority">
-            <option value="1">Høj</option>
-            <option value="2" selected>Normal</option>
-            <option value="3">Lav</option>
-          </select>
-        </label>
-        <label>Projekt <input id="project" name="project" type="text" maxlength="100" placeholder="Valgfrit"></label>
-      </div>
       <button type="submit">Tilføj opgave</button>
     </form>
 
@@ -43,13 +31,7 @@
       <div class="content">
         <span class="title"></span>
         <p class="description"></p>
-        <div class="meta">
-          <span class="badge priority"></span>
-          <span class="badge due"></span>
-          <span class="badge project"></span>
-          <span class="tags"></span>
-          <time class="date"></time>
-        </div>
+        <time class="date"></time>
       </div>
       <button class="delete" aria-label="Slet opgave" title="Slet">✕</button>
     </li>
