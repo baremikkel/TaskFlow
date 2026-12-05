@@ -203,13 +203,15 @@ router.delete("/", methodNotAllowed);
 
 // 2) /mcp/<MCP_URL_SECRET> uden header, til claude.ai custom connectors uden header-understøttelse.
 //    URL'en er selve nøglen: hold den hemmelig.
+//    Render's generateValue giver base64, som kan indeholde "/", så resten af stien er hemmeligheden.
 function requireUrlSecret(req, res, next) {
   const secret = process.env.MCP_URL_SECRET;
-  if (secret && secret.length >= 24 && safeEqual(req.params.secret, secret)) return next();
+  const provided = [].concat(req.params.secret ?? []).join("/");
+  if (secret && secret.length >= 24 && safeEqual(provided, secret)) return next();
   res.status(404).json({ error: "Ikke fundet" });
 }
-router.post("/:secret", requireUrlSecret, handleMcp);
-router.get("/:secret", requireUrlSecret, methodNotAllowed);
-router.delete("/:secret", requireUrlSecret, methodNotAllowed);
+router.post("/*secret", requireUrlSecret, handleMcp);
+router.get("/*secret", requireUrlSecret, methodNotAllowed);
+router.delete("/*secret", requireUrlSecret, methodNotAllowed);
 
 export default router;
